@@ -11,6 +11,16 @@ Serviço para interagir com o modelo de IA do Gemini
 # Configuração do logger
 logger = logging.getLogger(__name__)
 
+# A API do DMovel espera no máximo 20 s pela resposta do assistente.
+GEMINI_TIMEOUT_SECONDS = 15
+# Uma tentativa só: repetir não resolve a cota diária e estoura o tempo.
+GEMINI_MAX_ATTEMPTS = 1
+
+
+def is_quota_error(error: Exception) -> bool:
+    """Indica se o Gemini recusou a chamada por limite de uso."""
+    return "RESOURCE_EXHAUSTED" in str(error)
+
 class GeminiService:
     def __init__(self):
         self.settings = Settings()
@@ -21,7 +31,9 @@ class GeminiService:
             self.llm = ChatGoogleGenerativeAI(
                 model=self.model_name,
                 google_api_key=self.google_api_key,
-                temperature=0.1
+                temperature=0.1,
+                timeout=GEMINI_TIMEOUT_SECONDS,
+                max_retries=GEMINI_MAX_ATTEMPTS,
             )
         
         except Exception as e:

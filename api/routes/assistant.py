@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request, HTTPException, status
 import logging
 from api.models.schemas import AssistantRequest, AssistantResponse, ErrorResponse
+from api.services.gemini_service import is_quota_error
  
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,10 @@ router = APIRouter(tags=["assistant"])
         status.HTTP_500_INTERNAL_SERVER_ERROR: {
             "model": ErrorResponse,
             "description": "Erro interno do servidor",
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ErrorResponse,
+            "description": "Limite de uso do Gemini atingido",
         },
     },
     summary="Assistente virtual do Dmovel",
@@ -52,6 +57,12 @@ async def chat_support(request: AssistantRequest, fastapi_request: Request):
     except HTTPException:
         raise
     except Exception as e:
+        if is_quota_error(e):
+            logger.warning(f"Limite de uso do Gemini atingido: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="O assistente atingiu o limite de perguntas. Tente novamente mais tarde."
+            )
         logger.error(f"Erro inesperado no assistente virtual: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
