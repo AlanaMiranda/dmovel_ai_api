@@ -1,6 +1,7 @@
 # services/gemini_service.py
 import logging
 from api.config import settings
+from google.genai.errors import APIError
 from langchain_google_genai import ChatGoogleGenerativeAI
 from api.config import Settings
 
@@ -18,8 +19,14 @@ GEMINI_MAX_ATTEMPTS = 1
 
 
 def is_quota_error(error: Exception) -> bool:
-    """Indica se o Gemini recusou a chamada por limite de uso."""
-    return "RESOURCE_EXHAUSTED" in str(error)
+    """Indica se o Gemini recusou a chamada por limite de uso (HTTP 429)."""
+    # A LangChain embrulha o erro do Google; o código fica no erro original.
+    current: BaseException | None = error
+    while current is not None:
+        if isinstance(current, APIError) and current.code == 429:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 class GeminiService:
     def __init__(self):
